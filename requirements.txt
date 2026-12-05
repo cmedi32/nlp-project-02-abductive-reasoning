@@ -1,0 +1,12 @@
+torch
+transformers
+lightning
+datasets
+evaluate
+scikit-learn
+numpy
+wandb
+python-dotenv
+matplotlib
+ipywidgets
+nbformat
