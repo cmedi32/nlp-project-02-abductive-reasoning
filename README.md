@@ -18,7 +18,7 @@ The tools used are listed under [Tools and attribution](#tools-and-attribution).
 | Author | `Cédric Müller` |
 | GitHub repository | <https://github.com/cmedi32/nlp-project-02-abductive-reasoning> |
 | Weights & Biases profile | <https://forge.coreweave.com/profile/cmedi32> |
-| Weights & Biases project | <https://wandb.ai/cmedi32-hochschule-luzern/nlp-project-02-art> |
+| Weights & Biases project | <https://forge.coreweave.com/wandb/cmedi32-hochschule-luzern/nlp-project-02-abductive-reasoning> |
 
 ## Projects
 
@@ -82,7 +82,7 @@ where `wandb login` was already run works without one.
 ## Reproducing results
 
 1. Open the notebook of the model you want in `models/project_2/<model>/`.
-2. Run all cells. The run is logged to the W&B project `nlp-project-02-art` linked above, the best checkpoint goes to `models/project_2/<model>/weights/y`.
+2. Run all cells. The run is logged to the W&B project `nlp-project-02-abductive-reasoning` linked above, the best checkpoint goes to `models/project_2/<model>/weights/y`.
 
 ## Tools and attribution
 
