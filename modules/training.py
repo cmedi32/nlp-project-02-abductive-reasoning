@@ -9,7 +9,6 @@ from .evaluation import majority_accuracy
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models" / "project_2"
 
-
 def weights_dir(model, run_name):
     return MODELS_DIR / model / "weights" / run_name
 

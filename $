@@ -1,0 +1,12 @@
+.env
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+weights/
+wandb/
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+
+.claude/*

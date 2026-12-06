@@ -82,7 +82,7 @@ where `wandb login` was already run works without one.
 ## Reproducing results
 
 1. Open the notebook of the model you want in `models/project_2/<model>/`.
-2. Run all cells. The run (`random-transformer`, `pretrained-transformer` or `llm`) is logged to the W&B project `nlp-project-02-art` linked above, the best checkpoint goes to `models/project_2/<model>/weights/y`.
+2. Run all cells. The run is logged to the W&B project `nlp-project-02-art` linked above, the best checkpoint goes to `models/project_2/<model>/weights/y`.
 
 ## Tools and attribution
 

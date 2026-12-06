@@ -1,5 +1,6 @@
 """Weights & Biases: credentials from .env, run init, checkpoint artifact."""
 import os
+import re
 
 import wandb
 from dotenv import find_dotenv, load_dotenv
@@ -9,7 +10,7 @@ DEFAULTS = {
     "WANDB_ENTITY": "cmedi32-hochschule-luzern",
 }
 
-PROJECT = "nlp-project-02-art"
+PROJECT = "nlp-project-02-abductive-reasoning"
 
 
 def login():
@@ -23,8 +24,19 @@ def login():
     wandb.login()
 
 
+def _compact(value):
+    if isinstance(value, float) and 0 < abs(value) < 1e-2:
+        mantissa, exponent = f"{value:e}".split("e")
+        return f"{mantissa.rstrip('0').rstrip('.')}e{int(exponent)}"
+    if isinstance(value, float):
+        return f"{value:g}"
+    return str(value)
+
+
 def run_name(prefix, **parts):
-    return "-".join([prefix] + [f"{key}{value:g}" if isinstance(value, float) else f"{key}{value}" for key, value in parts.items()])
+    """Readable run name, e.g. run_name("m2-pretrained", lr=3e-5, seed=42) -> "m2-pretrained-lr3e-5-seed42"."""
+    name = "-".join([prefix] + [f"{key}{_compact(value)}" for key, value in parts.items()])
+    return re.sub(r"[^a-z0-9.-]+", "-", name.lower()).strip("-")
 
 
 def init_run(name, config, notes, tags, group, job_type):
@@ -46,5 +58,5 @@ def log_best_checkpoint(run, name, checkpoint):
     run.log_artifact(artifact, aliases=["best"])
 
 
-def log_predictions(run, results):
-    run.log({"predictions": wandb.Table(dataframe=results)})
+def log_predictions(run, results, key="predictions"):
+    run.log({key: wandb.Table(dataframe=results)})
