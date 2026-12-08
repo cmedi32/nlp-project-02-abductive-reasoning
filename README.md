@@ -35,13 +35,15 @@ The tools used are listed under [Tools and attribution](#tools-and-attribution).
 ├── requirements.txt
 ├── class_solution/                        # Course solutions (HSLU), reference for the coding agents only
 ├── modules/                               # Shared stages imported by every notebook
+├── sweep/sweep_run.py                     # Started by the W&B agent, runs a notebook with the values of one sweep run
 └── models/project_2/
     ├── random/                            # Randomly initialized Transformer
     ├── pretrained/                        # Pretrained Transformer
     └── llm/                               # LLM
         ├── <model>.ipynb                  # Setup, W&B, parameters, optimizer, training
+        ├── sweep.yaml                     # random, pretrained: W&B sweep over the notebook config
         ├── README.md                      # Model card: setup, results, W&B run
-        └── weights/                       # Checkpoints (not tracked in git)
+        └── weights/                       # Downloads + one folder per run, <run name>-<timestamp> (not tracked in git)
 ```
 
 ## Data
@@ -82,7 +84,15 @@ where `wandb login` was already run works without one.
 ## Reproducing results
 
 1. Open the notebook of the model you want in `models/project_2/<model>/`.
-2. Run all cells. The run is logged to the W&B project `nlp-project-02-abductive-reasoning` linked above, the best checkpoint goes to `models/project_2/<model>/weights/y`.
+2. Run all cells. The run is logged to the W&B project `nlp-project-02-abductive-reasoning` linked above, the best checkpoint goes to `models/project_2/<model>/weights/<run name>-<timestamp>/`.
+
+### Hyperparameter sweep (random and pretrained)
+
+```bash
+cd models/project_2/pretrained      # or models/project_2/random
+wandb sweep sweep.yaml
+wandb agent <sweep path>
+```
 
 ## Tools and attribution
 

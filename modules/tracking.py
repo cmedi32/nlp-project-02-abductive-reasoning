@@ -1,4 +1,4 @@
-"""Weights & Biases: credentials from .env, run init, checkpoint artifact."""
+"""Weights & Biases: credentials from .env, run init, checkpoint reference, predictions table."""
 import os
 import re
 
@@ -53,8 +53,9 @@ def init_run(name, config, notes, tags, group, job_type):
 
 
 def log_best_checkpoint(run, name, checkpoint):
+    # reference, no upload: W&B stores path, size, checksum and metadata, the file stays local
     artifact = wandb.Artifact(name, type="model", metadata={"loss/valid": checkpoint.best_model_score.item()})
-    artifact.add_file(checkpoint.best_model_path)
+    artifact.add_reference(f"file://{checkpoint.best_model_path}")
     run.log_artifact(artifact, aliases=["best"])
 
 
