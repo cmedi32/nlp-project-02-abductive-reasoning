@@ -34,7 +34,7 @@ The tools used are listed under [Tools and attribution](#tools-and-attribution).
 ├── EXPECTATIONS.md                        # Expectations before and during Project 2
 ├── requirements.txt
 ├── class_solution/                        # Course solutions (HSLU), reference for the coding agents only
-├── modules/                               # Shared stages imported by every notebook
+├── modules/                               # Shared stages imported by every notebook: data, text, labels, tokenization, training, evaluation, tracking
 ├── sweep/sweep_run.py                     # Started by the W&B agent, runs a notebook with the values of one sweep run
 └── models/project_2/
     ├── random/                            # Randomly initialized Transformer
@@ -42,7 +42,7 @@ The tools used are listed under [Tools and attribution](#tools-and-attribution).
     └── llm/                               # LLM
         ├── <model>.ipynb                  # Setup, W&B, parameters, optimizer, training
         ├── sweep.yaml                     # random, pretrained: W&B sweep over the notebook config
-        ├── README.md                      # Model card: setup, results, W&B run
+        ├── README.md                      # Model card: setup, method, W&B logging
         └── weights/                       # Downloads + one folder per run, <run name>-<timestamp> (not tracked in git)
 ```
 
@@ -84,7 +84,7 @@ where `wandb login` was already run works without one.
 ## Reproducing results
 
 1. Open the notebook of the model you want in `models/project_2/<model>/`.
-2. Run all cells. The run is logged to the W&B project `nlp-project-02-abductive-reasoning` linked above, the best checkpoint goes to `models/project_2/<model>/weights/<run name>-<timestamp>/`.
+2. Run all cells. Metrics are logged to the W&B project `nlp-project-02-abductive-reasoning` linked above. The best checkpoint stays local in `models/project_2/<model>/weights/<run name>-<timestamp>/`, W&B only stores a reference to it.
 
 ### Hyperparameter sweep (random and pretrained)
 

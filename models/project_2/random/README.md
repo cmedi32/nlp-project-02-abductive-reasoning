@@ -1,1 +1,50 @@
 # Randomly initialized Transformer
+
+RoBERTa-base architecture with random weights, trained from scratch on ART as a two-way multiple choice.
+Notebook: [`random_transformer.ipynb`](random_transformer.ipynb).
+
+## Setup
+
+| | |
+|---|---|
+| Model | Architecture from the [`FacebookAI/roberta-base`](https://huggingface.co/FacebookAI/roberta-base) `config.json`, `AutoModelForMultipleChoice.from_config` |
+| Initialization | Linear and embedding weights ~ N(0, 0.02), biases 0, LayerNorm 1 / 0, reproducible through `seed` |
+| Head | Pooler + linear layer, one score per hypothesis |
+| Input | One pair per hypothesis: `<s> O1 </s></s> H O2 </s>`, truncated to `max_length` tokens |
+| Tokenization | RoBERTa tokenizer, [`modules/tokenization.py`](../../../modules/tokenization.py), identical to the pretrained model |
+| Weights | Only tokenizer and config downloaded to `weights/roberta-base/` (no pretrained weights), best checkpoint per run in `weights/<run name>-<timestamp>/` (weights only, ignored by git) |
+
+Tokenizer, input and code are the same as in the pretrained model, so the comparison isolates the effect of pretraining.
+
+## Training
+
+- Cross-entropy over the two hypothesis scores, AdamW, learning rate schedule with warmup (`get_scheduler`)
+- Validation every `val_check_interval` epochs, early stopping on `loss/valid` (`patience` counts validation checks)
+- The checkpoint with the lowest `loss/valid` is evaluated on validation and test
+- All hyperparameters are in the `config` dict of the notebook, the keys are the same as in the pretrained model
+
+## Logged to W&B
+
+Group `random`, tags `project-2`, `random`.
+
+- Run name: `m1-random`
+- History: `loss/train_step`, `accuracy/train_step` (every `log_every_n_steps`), `loss/train_epoch`, `accuracy/train_epoch`,
+  `loss/valid`, `accuracy/valid`, `lr-AdamW`; after training `loss/valid`, `accuracy/valid` of the best checkpoint and `loss/test`, `accuracy/test`
+- Summary: `best/loss_valid`, `best/checkpoint`, `early_stopping/stopped_epoch`, `accuracy/majority`
+- Artifact: reference to the best checkpoint (path, size, checksum, no upload), alias `best`
+- Table: `predictions/test`
+
+## Sweep
+
+[`sweep.yaml`](sweep.yaml): Bayesian search over the notebook config, 30 runs, maximizes `accuracy/valid`.
+Runs are named `m1-random-bayes-<values>`, their checkpoints are deleted, no artifact and no predictions.
+
+## Known weak spots
+
+- 124M parameters trained on 16,801 examples
+- Optimizer settings are fine-tuning defaults (AdamW betas 0.9 / 0.999), not RoBERTa's pretraining recipe (betas 0.9 / 0.98, eps 1e-6)
+- 16-bit mixed precision from scratch can be less stable than bf16
+- The validation split has 1000 examples: accuracy differences of 1 to 2 pp between runs are within noise
+- `max_epochs` also sets the length of the learning rate schedule: when early stopping ends training, the rate has not fully decayed
+- Weight decay applies to all parameters, including biases and LayerNorm
+- `MultipleChoiceClassifier` reads the notebook's global `config`: checkpoints load through the trainer (`ckpt_path="best"`), not `load_from_checkpoint`
