@@ -20,7 +20,8 @@ if "WANDB_SWEEP_ID" not in os.environ or len(sys.argv) != 2:
 NOTEBOOK = Path(sys.argv[1]).resolve()
 SWEEP = yaml.safe_load((NOTEBOOK.parent / "sweep.yaml").read_text())
 PARAMETERS = list(SWEEP["parameters"])
-SHORT = {"learning_rate": "lr", "batch_size": "bs", "warmup_ratio": "wu", "weight_decay": "wd", "dropout": "d",
+SWEPT = [key for key in PARAMETERS if "value" not in SWEEP["parameters"][key]]  # single values are the same in every run, not in the name
+SHORT = {"learning_rate": "lr", "head_learning_rate": "hlr", "batch_size": "bs", "warmup_ratio": "wu", "weight_decay": "wd", "dropout": "d",
          "lr_scheduler": "sched", "max_epochs": "ep"}
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -39,7 +40,7 @@ def sweep_init_run(name, config, notes, tags, group, job_type):
     run = init_run(name, config, notes=notes, tags=[*tags, "sweep"], group=group, job_type="sweep")
     for key in PARAMETERS:
         config[key] = run.config[key]  # the notebook reads the plain dict, not run.config
-    run.name = tracking.run_name(SWEEP["name"], **{SHORT.get(key, key): config[key] for key in PARAMETERS})  # not RUN_NAME: it holds the notebook defaults
+    run.name = tracking.run_name(SWEEP["name"], **{SHORT.get(key, key): config[key] for key in SWEPT})  # not RUN_NAME: it holds the notebook defaults
     return run
 
 

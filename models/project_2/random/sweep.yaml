@@ -13,25 +13,42 @@ metric:
   goal: maximize
 run_cap: 30
 parameters:
+  # Random model: the main risk is a learning rate that is too low, training never gets far enough. A pretrained model
+  # has the opposite risk (pretrained/sweep.yaml): too high destroys knowledge from pretraining that cannot be recovered.
+  # Warmup and decay are used in both models for stability, not because the weights are pretrained or random.
   learning_rate:
-    values: [0.0001, 0.0003, 0.0005, 0.001]
-  batch_size:
-    values: [16, 32]
+    values: [1.0e-4, 3.0e-4, 5.0e-4, 1.0e-3]
+    
+  # batch_size: # largest that fits the hub or rtx card
+  # random seed keep it fixed
+  # label smoothing: off
+
   warmup_ratio:
     values: [0.0, 0.06, 0.1]
   weight_decay:
     values: [0.0, 0.01, 0.1]
   dropout:
     values: [0.1, 0.2]
-  lr_scheduler:
-    values: [linear, cosine]
-  # attention_dropout:
-  #   values: [0.0, 0.1]
-  # label_smoothing:
-  #   values: [0.0, 0.1]
-  # max_length:
-  #   values: [64, 128]
-  # gradient_clip_val:
-  #   values: [0.0, 1.0]
-  # max_epochs:
-  #   values: [10, 20, 30]
+
+  # (One Cycle LR for pretrained weights)
+  # lr_scheduler not swept, cosine in the notebook: after the warmup the learning rate falls from learning_rate to 0
+  # along a cosine, reached at the end of max_epochs
+
+  max_epochs:
+    values: [3, 5]
+
+  # early stopping on loss/valid (val_check_interval)
+  patience:
+    value: 3
+
+  # optimizer wise we stay with AdamW and Cross Entropy Loss
+
+  #  hidden_size must be divisible by num_attention_heads
+  num_hidden_layers:
+    value: 12
+  hidden_size:
+    value: 768
+  num_attention_heads:
+    value: 12
+  intermediate_size:  # feed-forward size
+    value: 3072
