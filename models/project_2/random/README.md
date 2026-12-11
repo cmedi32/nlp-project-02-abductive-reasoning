@@ -7,21 +7,23 @@ Notebook: [`random_transformer.ipynb`](random_transformer.ipynb).
 
 | | |
 |---|---|
-| Model | Architecture from the [`FacebookAI/roberta-base`](https://huggingface.co/FacebookAI/roberta-base) `config.json`, `AutoModelForMultipleChoice.from_config` |
+| Model | Architecture from the [`FacebookAI/roberta-base`](https://huggingface.co/FacebookAI/roberta-base) `config.json`, sizes from the notebook config (`num_hidden_layers`, `hidden_size`, `num_attention_heads`, `intermediate_size`, defaults: roberta-base sizes), `AutoModelForMultipleChoice.from_config` |
 | Initialization | Linear and embedding weights ~ N(0, 0.02), biases 0, LayerNorm 1 / 0, reproducible through `seed` |
 | Head | Pooler + linear layer, one score per hypothesis |
 | Input | One pair per hypothesis: `<s> O1 </s></s> H O2 </s>`, truncated to `max_length` tokens |
 | Tokenization | RoBERTa tokenizer, [`modules/tokenization.py`](../../../modules/tokenization.py), identical to the pretrained model |
 | Weights | Only tokenizer and config downloaded to `weights/roberta-base/` (no pretrained weights), best checkpoint per run in `weights/<run name>-<timestamp>/` (weights only, ignored by git) |
 
-Tokenizer, input and code are the same as in the pretrained model, so the comparison isolates the effect of pretraining.
+Tokenizer, input and model code are the same as in the pretrained model. The optimizer differs: one learning rate and a
+cosine schedule here, two learning rates and a linear schedule in the pretrained model.
 
 ## Training
 
-- Cross-entropy over the two hypothesis scores, AdamW, learning rate schedule with warmup (`get_scheduler`)
+- Cross-entropy over the two hypothesis scores, AdamW, cosine schedule with warmup (`get_scheduler`)
 - Validation every `val_check_interval` epochs, early stopping on `loss/valid` (`patience` counts validation checks)
 - The checkpoint with the lowest `loss/valid` is evaluated on validation and test
-- All hyperparameters are in the `config` dict of the notebook, the keys are the same as in the pretrained model
+- All hyperparameters are in the `config` dict of the notebook, the defaults of a notebook run. A sweep run replaces the
+  keys listed in `sweep.yaml`, the W&B run cell prints which of the two it is and the values in use
 
 ## Logged to W&B
 
@@ -30,14 +32,18 @@ Group `random`, tags `project-2`, `random`.
 - Run name: `m1-random`
 - History: `loss/train_step`, `accuracy/train_step` (every `log_every_n_steps`), `loss/train_epoch`, `accuracy/train_epoch`,
   `loss/valid`, `accuracy/valid`, `lr-AdamW`; after training `loss/valid`, `accuracy/valid` of the best checkpoint and `loss/test`, `accuracy/test`
-- Summary: `best/loss_valid`, `best/checkpoint`, `early_stopping/stopped_epoch`, `accuracy/majority`
+- Logged once after training (history and summary, so every chart has a point): `best/loss_valid`, `best/checkpoint`,
+  `early_stopping/stopped_epoch`, `accuracy/majority`
 - Artifact: reference to the best checkpoint (path, size, checksum, no upload), alias `best`
-- Table: `predictions/test`
+- Table: `predictions/test`, one row per example: `example` (position in the split), O1, O2, H1, H2, `label`,
+  `p_hypothesis_1`, `p_hypothesis_2`, `answer`, `correct` (`label` and `answer`: 0 = hypothesis 1, 1 = hypothesis 2)
 
 ## Sweep
 
-[`sweep.yaml`](sweep.yaml): Bayesian search over the notebook config, 30 runs, maximizes `accuracy/valid`.
-Runs are named `m1-random-bayes-<values>`, their checkpoints are deleted, no artifact and no predictions.
+[`sweep.yaml`](sweep.yaml): Bayesian search, 30 runs, maximizes `accuracy/valid`. Swept: `learning_rate`, `warmup_ratio`,
+`weight_decay`, `dropout`, `max_epochs`; fixed: `patience` and the architecture sizes; all other keys keep the notebook defaults.
+The comments in `sweep.yaml` explain the learning rate range.
+Runs are named `m1-random-bayes-<swept values>`, their checkpoints are deleted, no artifact and no predictions.
 
 ## Known weak spots
 
