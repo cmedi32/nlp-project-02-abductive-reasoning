@@ -41,12 +41,21 @@ when `BOTH_ORDERS` is set.
 | 4 | story infilling | Reformulated as a three-sentence story with a missing middle sentence, options A / B instead of 1 / 2 |
 | 5 | combined | Approach 1 + 2 + 3: system instructions, 8-shot, both orders |
 
+### Hypothesis-only baseline
+
+`INPUT = "hypothesis_only"` (next to `APPROACH`, default `"full"`) replaces the system prompt and the template with
+versions without O1 and O2: the model only sees the two hypotheses. Shots and both orders stay those of `APPROACH`, so
+with `APPROACH = 3` it is scored like the best prompt. It measures how much of the accuracy is reached without the
+story. Not run yet.
+
 ## Logged to W&B
 
-Project `nlp-project-02-abductive-reasoning`, group `llm-prompt-engineering`, tags `test-set`, `prompt-engineering`, `approach-<n>`.
+Project `nlp-project-02-abductive-reasoning`, group `llm-prompt-engineering`, tags `test-set`, `prompt-engineering`, `approach-<n>`
+and the input (`full` or `hypothesis_only`).
 
-- Run names: `m3-qwen3-8b-nf4-test-prompt-engineering-approach1` … `approach5`, the notes start with "On test set, prompt engineering approach n of 5"
-- Config: model, quantization, approach number and name, system prompt, prompt template, answer tokens, number of shots, both orders
+- Run names: `m3-qwen3-8b-nf4-test-prompt-engineering-approach1` … `approach5`, the notes start with "On test set, prompt engineering approach n of 5".
+  Hypothesis-only: `m3-qwen3-8b-nf4-test-hypothesis-only-approach<n>`, the notes start with "Hypothesis-only baseline"
+- Config: model, quantization, input, approach number and name, system prompt, prompt template, answer tokens, number of shots, both orders
 - Summary: `accuracy/test`, `accuracy/test_label_1`, `accuracy/test_label_2`, `accuracy/majority`, `bias/answer_2_share`, `vram/peak_gib`
 - Table: `predictions/test`
 
@@ -87,6 +96,8 @@ Findings:
   demonstrations or another order could shift the position bias and the accuracy.
 - Prompts were not tuned on the validation split, the approaches were fixed before the test runs. Only the order debiasing
   was motivated by the baseline's validation predictions.
+- The approaches were compared on test only: the accuracy of the best one is a best of five on test and slightly
+  optimistic
 - No reasoning: thinking mode is off and only the first answer token is scored. Generating a chain of thought for every
   example is too slow on an 8 GB GPU at batch size 1.
 - Batch size 1 is slow, but keeps the memory use minimal. During the long runs the GPU reached its 83 °C target temperature

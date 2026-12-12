@@ -8,5 +8,9 @@ wandb/
 *.pth
 *.safetensors
 *.ckpt
+# progress notes, local only
+EVALUATION.md
+# log of the background sweep agent (sweep/run_sweep.sh)
+agent.log
 
 .claude/*

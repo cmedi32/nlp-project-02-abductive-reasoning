@@ -1,12 +1,10 @@
-"""Training: Lightning trainer with early stopping on loss/valid, keeps the best checkpoint."""
+"""Training: Lightning trainer with early stopping on loss/valid, keeps the best checkpoint, deterministic."""
 from datetime import datetime
 from pathlib import Path
 
 import lightning as L
-from lightning.pytorch.callbacks import EarlyStopping, LearningRateMonitor, ModelCheckpoint
+from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
 from lightning.pytorch.loggers import WandbLogger
-
-from .evaluation import majority_accuracy
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models" / "project_2"
 
@@ -31,23 +29,19 @@ def fit(model, train_loader, valid_loader, checkpoint_dir, max_epochs, patience,
         log_every_n_steps=log_every_n_steps,
         accelerator="auto",
         devices=1,
+        deterministic=True,  # with L.seed_everything: same seed, same run (deterministic CUDA kernels, CUBLAS_WORKSPACE_CONFIG)
         logger=WandbLogger(),
-        callbacks=[early_stopping, checkpoint, LearningRateMonitor(logging_interval="step")],  # lr-AdamW
+        callbacks=[early_stopping, checkpoint],
     )
+    model.train()  # from_pretrained returns eval mode and Lightning keeps each module's mode: without this, dropout stays off
     trainer.fit(model, train_dataloaders=train_loader, val_dataloaders=valid_loader)
     return trainer
 
 
-def evaluate_best(trainer, model, valid_loader, test_loader):
-    trainer.validate(model, dataloaders=valid_loader, ckpt_path="best")
-    trainer.test(model, dataloaders=test_loader, ckpt_path="best")
-
-
-def training_summary(trainer, y_test):
+def training_summary(trainer):
+    """For the W&B run summary, not the history: single values, no chart."""
     checkpoint = trainer.checkpoint_callback
     return {
-        "accuracy/majority": majority_accuracy(y_test),
-        "best/loss_valid": checkpoint.best_model_score.item(),
         "best/checkpoint": f"{Path(checkpoint.best_model_path).parent.name}/{Path(checkpoint.best_model_path).name}",
         "early_stopping/stopped_epoch": trainer.early_stopping_callback.stopped_epoch,
     }

@@ -10,7 +10,6 @@ import shutil
 import sys
 from pathlib import Path
 
-import pandas as pd
 import wandb
 import yaml
 
@@ -21,12 +20,12 @@ NOTEBOOK = Path(sys.argv[1]).resolve()
 SWEEP = yaml.safe_load((NOTEBOOK.parent / "sweep.yaml").read_text())
 PARAMETERS = list(SWEEP["parameters"])
 SWEPT = [key for key in PARAMETERS if "value" not in SWEEP["parameters"][key]]  # single values are the same in every run, not in the name
-SHORT = {"learning_rate": "lr", "head_learning_rate": "hlr", "batch_size": "bs", "warmup_ratio": "wu", "weight_decay": "wd", "dropout": "d",
-         "lr_scheduler": "sched", "max_epochs": "ep"}
+SHORT = {"learning_rate": "lr", "head_learning_rate": "head-lr", "batch_size": "batch", "warmup_ratio": "warmup", "weight_decay": "wd",
+         "dropout": "dropout", "lr_scheduler": "schedule", "max_epochs": "epochs"}  # run name, e.g. ...-lr2e-5-head-lr3e-4-warmup0.06
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from modules import evaluation, tracking, training  # noqa: E402  swapped below, before the notebook imports from them
+from modules import tracking, training  # noqa: E402  swapped below, before the notebook imports from them
 
 init_run = tracking.init_run
 weights_dir = training.weights_dir
@@ -50,24 +49,13 @@ def sweep_weights_dir(model, run_name):
     return path
 
 
-def validate_best(trainer, model, valid_loader, test_loader):
-    trainer.validate(model, dataloaders=valid_loader, ckpt_path="best")  # accuracy/valid of the best checkpoint = sweep metric
-
-
-def skip_predictions(trainer, model, test_loader, test):
-    return pd.DataFrame()
-
-
-def skip_upload(*args, **kwargs):
-    print("sweep run, nothing uploaded")
+def skip_checkpoint(*args, **kwargs):  # valid and test are evaluated as in a notebook run, accuracy/valid stays the sweep metric
+    print("sweep run, no checkpoint reference: the checkpoint is deleted after the run")
 
 
 tracking.init_run = sweep_init_run
-tracking.log_best_checkpoint = skip_upload
-tracking.log_predictions = skip_upload
+tracking.log_best_checkpoint = skip_checkpoint
 training.weights_dir = sweep_weights_dir
-training.evaluate_best = validate_best
-evaluation.predict_hypotheses = skip_predictions
 
 namespace = {"__name__": "__main__"}
 try:
