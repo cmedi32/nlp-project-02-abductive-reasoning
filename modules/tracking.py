@@ -61,3 +61,12 @@ def log_best_checkpoint(run, name, checkpoint):
 
 def log_predictions(run, results, key="predictions"):
     run.log({key: wandb.Table(dataframe=results)})
+
+
+CLASS_NAMES = ["hypothesis 1", "hypothesis 2"]  # label and answer index 0, 1
+
+
+def log_confusion_matrix(run, results, key="confusion"):
+    """2x2 chart of a predictions table: Actual = correct hypothesis (label), Predicted = chosen hypothesis (answer)."""
+    run.log({key: wandb.plot.confusion_matrix(y_true=results["label"].tolist(), preds=results["answer"].tolist(),
+                                              class_names=CLASS_NAMES, title=key)})

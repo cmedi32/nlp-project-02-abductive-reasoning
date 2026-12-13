@@ -49,10 +49,11 @@ def evaluate_splits(trainer, model, run, splits):
 
     The metrics go into the W&B run summary only: there accuracy/valid, loss/valid, ... are the best checkpoint's (sweep metric,
     runs table), while the history keeps the training curves without an extra point. The answers per example go into a
-    predictions/<name> table."""
+    predictions/<name> table, their 2x2 counts into a confusion/<name> chart."""
     results = {}
     for name, (loader, split) in splits.items():
         results[name] = predict_hypotheses(trainer, model, loader, split)
         tracking.log_predictions(run, results[name], key=f"predictions/{name}")
+        tracking.log_confusion_matrix(run, results[name], key=f"confusion/{name}")
         run.summary.update(metrics(results[name], name))
     return results

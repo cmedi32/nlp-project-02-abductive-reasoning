@@ -8,81 +8,66 @@ RoBERTa-base fine-tuned on ART as a two-way multiple choice. Notebook: [`pretrai
 |---|---|
 | Model | [`FacebookAI/roberta-base`](https://huggingface.co/FacebookAI/roberta-base), pretrained weights, `AutoModelForMultipleChoice.from_pretrained` |
 | Head | Pooler + linear layer, one score per hypothesis, newly initialized |
-| Input | `config["input"]`. `full`: one pair per hypothesis, `<s> O1 </s></s> H O2 </s>`, truncated to `max_length` tokens. `hypothesis_only`: `<s> H </s>`, baseline without the observations, see [Results](#results) |
-| Tokenization | [`modules/tokenization.py`](../../../modules/tokenization.py), shared with the random model, `DataCollatorForMultipleChoice` pads per batch |
-| Weights | Downloaded to `weights/roberta-base/`, best checkpoint per run in `weights/<run name>-<timestamp>/` (weights only, ignored by git) |
+| Input | `full`: `<s> O1 </s></s> H O2 </s>` per hypothesis, max. 128 tokens. `hypothesis_only`: `<s> H </s>`, baseline without the observations. Why this format fits the pretrained weights: [Input and pretraining](#input-and-pretraining) |
+| Tokenization | RoBERTa tokenizer, [`modules/tokenization.py`](../../../modules/tokenization.py), shared with the random model |
+| Weights | `weights/roberta-base/`, best checkpoint per run in `weights/<run name>-<timestamp>/` (ignored by git) |
+
+## Input and pretraining
+
+The input uses the special tokens RoBERTa saw in pretraining and the multiple-choice setup its authors used for
+fine-tuning. Quotes are verbatim; the sources are listed under [References](#references).
+
+| Fact | Source |
+|---|---|
+| **Pretraining data.** "We consider five English-language corpora of varying sizes and domains, totaling over 160GB of uncompressed text." These are BookCorpus plus English Wikipedia (16GB), CC-News (76GB), OpenWebText (38GB) and Stories (31GB) | Liu et al. (2019), §3.2 |
+| **Pretraining input.** "Each input is packed with full sentences sampled contiguously from one or more documents" … "add an extra separator token between documents." RoBERTa is trained with "full-sentences without NSP loss" | Liu et al. (2019), §4.2 and §5 |
+| **Multiple-choice fine-tuning.** "We modify RoBERTa for this task by concatenating each candidate answer with the corresponding question and passage. We then encode each of these four sequences and pass the resulting [CLS] representations through a fully-connected layer" | Liu et al. (2019), §5.3 (RACE) |
+| **No segment embeddings.** "RoBERTa doesn't have token_type_ids so you don't need to indicate which token belongs to which segment. Separate your segments with the separation token tokenizer.sep_token or </s>." The roberta-base `config.json` has `type_vocab_size` 1 | Hugging Face RoBERTa docs, Notes |
+| **Pair format.** For two texts, the RoBERTa tokenizer builds `<s> A </s></s> B </s>` through its post-processor `RobertaProcessing` | transformers 5.17.0, `tokenization_roberta.py`; checked with the tokenizer in `weights/roberta-base/` |
+
+How this model uses it:
+
+- As in RACE (§5.3), each candidate gets its own sequence, here each hypothesis. Each sequence is scored from its first
+  token (`<s>`, BERT's `[CLS]`) through the pooler and a linear layer.
+- `</s>` separates O1 from `H O2` and ends the sequence; it is the separator token from pretraining. There are no
+  segment ids, as in pretraining.
+- The pretraining data contains narrative text (BookCorpus, Stories). ART consists of short everyday stories, based on
+  ROCStories ([Data](../../../README.md#data)).
+- The random model gets exactly the same input
+  ([comparison](../random/README.md#comparison-with-the-pretrained-model)). It differs in the starting weights and in its
+  own sweep hyperparameters.
+
+Not claimed:
+
+- That RoBERTa saw ART or ROCStories during pretraining. The paper does not list them among its corpora.
+- That RoBERTa saw this exact template in pretraining. `<s> A </s></s> B </s>` is the tokenizer's format for two texts.
+  For pretraining, the paper only describes "an extra separator token between documents".
 
 ## Training
 
-- Cross-entropy over the two hypothesis scores, AdamW with two learning rates: `learning_rate` for the roberta-base weights
-  (embeddings and encoder, not frozen), `head_learning_rate` for the newly initialized pooler and classifier
-- Linear schedule with warmup (`get_scheduler`) for both learning rates
-- Validation every `val_check_interval` epochs, early stopping on `loss/valid` (`patience` counts validation checks)
-- The checkpoint with the lowest `loss/valid` is evaluated on validation and test
-- Seeded and deterministic: `L.seed_everything(seed)` before the model, `deterministic=True` in `fit()`, the same seed
-  gives the same run (checked on 2026-12-12: a repeated pretrained run gave identical probabilities on valid and test).
-  Where each is set: [README, Reproducibility](../../../README.md#reproducibility)
-- All hyperparameters are in the `config` dict of the notebook, the defaults of a notebook run. A sweep run replaces the
-  keys listed in `sweep.yaml`, the W&B run cell prints which of the two it is and the values in use
-- Model and training code are identical to the random model, only the weight loading and the second learning rate differ
+- Cross-entropy over the two hypothesis scores, AdamW with two learning rates: `learning_rate` for the pretrained body
+  (not frozen), `head_learning_rate` for the new pooler and classifier; linear schedule, no warmup in the final run
+  (`warmup_ratio` 0.0)
+- Early stopping on `loss/valid`; the checkpoint with the lowest `loss/valid` is evaluated on validation and test
+- Seed 42, deterministic: the same config gives the same run
+- Hyperparameters in the notebook's `config` dict, the defaults are the best sweep run
+- Same code as the random model, except the weight loading and the second learning rate
 
 ## Logged to W&B
 
-Group `pretrained`, tags `project-2`, `pretrained`, `roberta-base` and the input (`full` or `hypothesis_only`).
+Group `pretrained`, tags `project-2`, `pretrained`, `roberta-base` and the input.
 
-- Run name: `m2-pretrained-roberta-base-<input>-seed<seed>`, e.g. `m2-pretrained-roberta-base-full-seed42`
-- History, the four training curves only: `loss/train`, `accuracy/train` (batch value every `log_every_n_steps`),
-  `loss/valid`, `accuracy/valid` (every validation check)
-- Summary, the best checkpoint per split (`valid`, `test`): `loss/<split>`, `accuracy/<split>`, `accuracy/<split>_majority`,
-  `accuracy/<split>_label_1`, `accuracy/<split>_label_2`, `bias/<split>_answer_2_share`; `best/checkpoint`, `early_stopping/stopped_epoch`.
-  There `loss/valid` and `accuracy/valid` are the best checkpoint's values, not the last point of the curve; `loss/<split>`
-  is the cross-entropy without label smoothing, `accuracy/<split>_majority` the majority baseline
-- Artifact: reference to the best checkpoint (path, size, checksum, no upload), alias `best`, notebook runs only
-- Tables: `predictions/valid`, `predictions/test`, one row per example: `example` (position in the split), O1, O2, H1, H2,
-  `label`, `p_hypothesis_1`, `p_hypothesis_2`, `answer`, `correct` (`label` and `answer`: 0 = hypothesis 1, 1 = hypothesis 2)
+- Run name: `m2-pretrained-roberta-base-final-best-sweep-<input>-seed42`
+- History: `loss/train`, `accuracy/train`, `loss/valid`, `accuracy/valid`, learning rates `lr-AdamW/body` and `lr-AdamW/head`
+- Summary, best checkpoint per split (`valid`, `test`): `loss/<split>`, `accuracy/<split>`, `accuracy/<split>_majority`,
+  `accuracy/<split>_label_1`, `accuracy/<split>_label_2`, `bias/<split>_answer_2_share`
+- Tables: `predictions/valid`, `predictions/test`, one row per example
+- Charts: `confusion/valid`, `confusion/test`
 
-## Sweep
+## References
 
-[`sweep.yaml`](sweep.yaml): Bayesian search, 30 runs, maximizes `accuracy/valid`. Swept: `learning_rate`, `head_learning_rate`,
-`warmup_ratio`, `weight_decay`, `dropout`, `max_epochs`; fixed: `patience`; all other keys keep the notebook defaults.
-The comments in `sweep.yaml` explain the learning rate ranges.
-Runs are named `m2-pretrained-roberta-base-bayes-<swept values>` and log the same metrics and tables as a notebook run. Their checkpoints
-are deleted, so there is no artifact. Choose the best run by `accuracy/valid` and report its `accuracy/test`: picking by test
-would make the reported test accuracy optimistic.
-
-Last sweep `gd5w0mp7` (30 runs, 2026-12-12): best run `zznuusu7`, `accuracy/valid` 0.905, with learning rate 1e-5, head 1e-3,
-warmup 0.1, weight decay 0.1, 3 epochs. These are now the notebook defaults. The sweep ran before the dropout fix, so
-dropout was off in every run (two runs that differ only in `dropout` have identical results): the defaults set `dropout`
-and `attention_dropout` to 0.0, which repeats the best run. The top four runs lie within 0.4 pp, well inside the
-noise of the 1000 validation examples.
-
-## Results
-
-Previous notebook defaults (learning rate 1e-5, head 1e-3, warmup 0.1, weight decay 0.01, dropout 0.1, 5 epochs), seed 42,
-best checkpoint, 2026-12-12. W&B runs `kpqgbpew` (full) and `obqdgv6z` (hypothesis only). Not yet run with the current
-defaults from the sweep.
-
-| Input | valid | test |
-|---|---|---|
-| Majority label | 0.5080 | 0.5098 |
-| Hypothesis only (baseline: the model never sees O1 and O2) | 0.7820 | 0.5927 |
-| Full: O1, H, O2 | 0.8870 | 0.6384 |
-| Gain from the observations | +10.5 pp | +4.6 pp |
-
-- Most of the valid accuracy is reached without the story: the hypotheses alone are 27 pp above the majority baseline.
-  The observations add 10.5 pp on valid and 4.6 pp on test.
-- Test is much harder than valid for both inputs (−24.9 pp full, −18.9 pp hypothesis only): what the hypotheses alone
-  give on valid carries over much less to test.
-- One seed per input. The 95% interval of a single accuracy is about ±2.5 pp on valid and on test.
-- Before the dropout fix (same defaults, dropout off): valid 0.8840, test 0.6116.
-
-## Known weak spots
-
-- Fixed on 2026-12-12: `from_pretrained` returns the model in eval mode and Lightning 2.6 keeps each module's mode, so
-  dropout was off during training. All earlier runs, including the sweep, trained without dropout: the swept `dropout`
-  had no effect. `fit()` now calls `model.train()`; results from before the fix are not comparable
-- The validation split has 1000 examples: accuracy differences of 1 to 2 pp between runs are within noise
-- `max_epochs` also sets the length of the learning rate schedule: when early stopping ends training, the rate has not fully decayed
-- Weight decay applies to all parameters, including biases and LayerNorm
-- `MultipleChoiceClassifier` reads the notebook's global `config`: checkpoints load through the trainer (`ckpt_path="best"`), not `load_from_checkpoint`
-- The checkpoint artifact is a local reference, it cannot be downloaded on another machine
+- Liu, Y., Ott, M., Goyal, N., Du, J., Joshi, M., Chen, D., Levy, O., Lewis, M., Zettlemoyer, L., & Stoyanov, V. (2019).
+  *RoBERTa: A Robustly Optimized BERT Pretraining Approach*. arXiv:1907.11692. https://arxiv.org/abs/1907.11692
+  (section numbers as in https://arxiv.org/html/1907.11692v1)
+- Hugging Face. *RoBERTa*, Transformers documentation, section Notes.
+  https://huggingface.co/docs/transformers/model_doc/roberta
